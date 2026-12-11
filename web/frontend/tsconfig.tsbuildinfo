@@ -1,1 +1,1 @@
-{"root":["./src/main.tsx"],"version":"5.9.3"}
+{"root":["./src/CodexChat.tsx","./src/CodexControls.tsx","./src/CodexImages.tsx","./src/CodexStatus.tsx","./src/CodexWorking.tsx","./src/codex-command-input.ts","./src/codex-progress.ts","./src/codex-state.ts","./src/dialog-history.ts","./src/main.tsx"],"version":"5.9.3"}
