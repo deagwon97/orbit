@@ -3,6 +3,37 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
+test('PWA navigation fetches the current document and remembers it for offline launch', async () => {
+  const handlers = new Map();
+  const shells = new Map([['/index.html', new Response('old app')]]);
+  const origin = 'https://orbit.example.com';
+  let offline = false;
+  runInNewContext(readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8'), {
+    URL, Response,
+    location: { origin },
+    self: { addEventListener: (type, handler) => handlers.set(type, handler) },
+    caches: { open: async () => ({
+      put: async (path, response) => shells.set(path, response),
+      match: async path => shells.get(path)?.clone(),
+    }) },
+    fetch: async (_request, options) => {
+      assert.equal(options.cache, 'no-store');
+      if (offline) throw new Error('offline');
+      return new Response('new app', { headers: { 'Content-Type': 'text/html' } });
+    },
+  });
+  function fetchEvent(request) {
+    let response;
+    handlers.get('fetch')({ request, respondWith: promise => { response = promise; } });
+    return response;
+  }
+  const request = { method: 'GET', mode: 'navigate', url: origin + '/' };
+  assert.equal(await (await fetchEvent(request)).text(), 'new app');
+  offline = true;
+  assert.equal(await (await fetchEvent(request)).text(), 'new app');
+  assert.equal(fetchEvent({ method: 'GET', cache: 'no-store', url: origin + '/index.html' }), undefined);
+});
+
 test('push displays a completion notification and only opens an Orbit URL', async () => {
   const handlers = new Map();
   const notifications = [];

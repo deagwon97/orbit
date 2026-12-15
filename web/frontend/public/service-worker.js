@@ -4,7 +4,7 @@ const APP_SHELL = ["/", "/index.html", "/manifest.json", "/icon.svg?v=2"];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL.map((path) => new Request(path, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -24,9 +24,22 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/index.html")));
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok && response.headers.get("Content-Type")?.includes("text/html")) {
+          await cache.put("/index.html", response.clone()).catch(() => {});
+        }
+        return response;
+      } catch {
+        return (await cache.match("/index.html")) ?? Response.error();
+      }
+    })());
     return;
   }
+
+  if (request.cache === "no-store") return;
 
   event.respondWith(
     caches.match(request).then((cached) => {

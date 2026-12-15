@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, ChevronLeft, CircleAlert, Copy, GitFork, Info, ListOrdered, ListPlus, Maximize2, Mic, Minus, Play, Plus, RefreshCcw, SlidersHorizontal, Square, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronLeft, CircleAlert, Copy, Download, GitFork, Info, ListOrdered, ListPlus, Maximize2, Mic, Minus, Play, Plus, RefreshCcw, SlidersHorizontal, Square, X } from 'lucide-react';
 import { Marked, Tokenizer, type Token, type Tokens } from 'marked';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { applyLiveState, itemText, mergeHistory, newChatState, observe, output, putItem, rememberTurnStart, type CodexItem } from './codex-state';
@@ -19,7 +19,7 @@ import { CodexDiagram, diagramFormat, type DiagramFormat } from './CodexDiagram'
 const RECONNECT_DELAY_MS = 5000;
 const MAX_RECONNECT_ATTEMPTS = 5;
 
-type Session = { id: string; key: string; name: string; cwd: string; status: string; codex_thread_id?: string | null; connection: { label: string; url: string; token: string } };
+type Session = { id: string; key: string; name: string; cwd: string; status: string; codex_thread_id?: string | null; connection: { id: string; label: string; url: string; token: string } };
 const chatMarkdown = new Marked({
   tokenizer: {
     emStrong(src, maskedSrc, prevChar) {
@@ -283,6 +283,38 @@ export function CodexChat({ session, onSessionChange, onSessionFork, onBack, ses
   const [connection, setConnection] = useState<'connecting' | 'ready' | 'offline' | 'stopped'>('connecting');
   const reconnectAttempts = useRef(0);
   const [draft, setDraftValue] = useState(''), [historyBusy, setHistoryBusy] = useState(false), [error, setError] = useState('');
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  useEffect(() => {
+    const assets = (page: Document) => Array.from(page.querySelectorAll(
+      'script[type="module"][src^="/assets/index-"], link[rel="stylesheet"][href^="/assets/index-"]',
+    ), element => element.getAttribute('src') ?? element.getAttribute('href')).sort().join(' ');
+    const loaded = assets(document);
+    if (!loaded) return;
+    const controller = new AbortController();
+    let checking = false;
+    async function check() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const response = await fetch('/index.html', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) return;
+        const latest = assets(new DOMParser().parseFromString(await response.text(), 'text/html'));
+        if (latest && !controller.signal.aborted) setUpdateAvailable(latest !== loaded);
+      } catch {
+        // Keep the current client usable while offline.
+      } finally {
+        checking = false;
+      }
+    }
+    void check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
   const inputHistory = useRef<{ entries: string[]; index: number; draft: string } | null>(null);
   function setDraft(value: React.SetStateAction<string>) {
     inputHistory.current = null;
@@ -634,7 +666,16 @@ export function CodexChat({ session, onSessionChange, onSessionFork, onBack, ses
         <span className="codexConnectionState" data-state={connection}>{connection === 'ready' ? session.status === 'running' ? 'Codex 연결됨' : '종료된 세션 · 이력 조회' : connection === 'connecting' ? '연결 중…' : connection === 'stopped' ? '연결 중단' : '연결 끊김'}</span>
       </div>
       <button type="button" className="codexMobileCommands" aria-label="대화 명령 열기" disabled={connection !== 'ready' || commandBusy || !s.capabilities.commands} onClick={() => void runCommand('/help')}><SlidersHorizontal size={19} /></button>
-      <button type="button" className="codexRefresh" aria-label="대화 새로고침" title="대화 새로고침" disabled={connection === 'connecting'} onClick={() => { reconnectAttempts.current = 0; setEpoch(v => v + 1); }}><RefreshCcw size={19} /></button>
+      {updateAvailable ? <button type="button" className="codexRefresh codexAppUpdate" aria-label="Orbit 업데이트" title="Orbit 업데이트" onClick={() => {
+        if (hasUnsentInput.current || voiceActive || inFlight.current || commandBusy) {
+          setError('작성 중인 메시지와 첨부를 먼저 보내거나 정리한 뒤 업데이트하세요.');
+          return;
+        }
+        const target = new URL(location.href);
+        target.searchParams.set('orbitSession', session.id);
+        target.searchParams.set('orbitConnection', session.connection.id);
+        location.replace(target);
+      }}><Download size={19} aria-hidden="true" /></button> : <button type="button" className="codexRefresh" aria-label="대화 새로고침" title="대화 새로고침" disabled={connection === 'connecting'} onClick={() => { reconnectAttempts.current = 0; setEpoch(v => v + 1); }}><RefreshCcw size={19} /></button>}
     </div>
     <div className="codexMessages" ref={scroller} onScroll={() => { const n = scroller.current!; following.current = n.scrollHeight - n.scrollTop - n.clientHeight < 60; setShowLatest(!following.current); }}>
       {s.nextCursor && <button disabled={historyBusy} className="codexOlder" onClick={() => void older()}>Load earlier messages</button>}

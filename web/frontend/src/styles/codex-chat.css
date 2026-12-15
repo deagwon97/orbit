@@ -289,5 +289,5 @@
 .codexComposer.multiline > .codexComposerActions { grid-row:2; }
 
 @media (width > 820px) {
-  .codexChat .codexRefresh { display:none; }
+  .codexChat .codexRefresh:not(.codexAppUpdate) { display:none; }
 }

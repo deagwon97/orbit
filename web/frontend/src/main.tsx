@@ -44,7 +44,7 @@ import "./styles/app.css";
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/service-worker.js").catch((err) => {
+    navigator.serviceWorker.register("/service-worker.js", { updateViaCache: "none" }).catch((err) => {
       console.warn("service worker registration failed", err);
     });
   });
