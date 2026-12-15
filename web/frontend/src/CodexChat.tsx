@@ -146,28 +146,46 @@ function Markdown({ text, streaming, workspace }: { text: string; streaming?: bo
   return <div className="codexProse">{blocks(chatMarkdown.lexer(text))}</div>;
 }
 function WorkLog({ item, session }: { item: CodexItem; session: ImageSession }) {
-  const [expanded, setExpanded] = useState(false);
+  const [disclosure, setDisclosure] = useState<{ running: boolean; expanded: boolean }>();
   const full = output(item).replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\n+$/, '');
-  const lines = full ? full.split('\n') : [], hidden = Math.max(0, lines.length - 3);
-  const running = item.status === 'inProgress', failed = item.status === 'failed' || (item.exitCode != null && item.exitCode !== 0);
+  const running = item.status === 'inProgress';
+  const failed = item.status === 'failed' || item.success === false || (item.exitCode != null && item.exitCode !== 0);
   const actions = item.commandActions || [];
-  const exploring = actions.length > 0 && actions.every((a: any) => ['read', 'search', 'listFiles'].includes(a.type));
+  const exploring = actions.length > 0 && actions.every((action: any) => ['read', 'search', 'listFiles'].includes(action.type));
+  const changes = item.changes || [];
   if (item.type === 'reasoning' && !full.trim()) return null;
-  const label = progressLabel(item), caption=progressCaption(item);
-  const collapse = <button type="button" className="codexWorkToggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '− Collapse' : hidden ? `+ ${hidden} more ${hidden === 1 ? 'line' : 'lines'}` : '+ Show details'}</button>;
+
+  const caption = progressCaption(item);
+  const expandable = !!(full || caption || exploring || changes.length || item.arguments != null);
+  const expanded = disclosure?.running === running && disclosure.expanded;
+  const preview = running || ['plan', 'progressNotice', 'enteredReviewMode', 'exitedReviewMode'].includes(item.type);
+  const waiting = running && !full && !exploring && ['commandExecution', 'mcpToolCall', 'dynamicToolCall'].includes(item.type);
+  const heading = <>
+    <span className="codexDot" aria-hidden="true" />
+    <strong>{progressLabel(item)}</strong>
+    {caption && <span className="codexCommand" title={caption}>{caption.split('\n')[0]}{caption.includes('\n') ? ' …' : ''}</span>}
+    {failed && item.exitCode != null && <small>exit {item.exitCode}</small>}
+  </>;
+  const ToggleIcon = expanded ? Minus : Plus;
+
   return <section className={`codexWork ${running ? 'running' : ''} ${failed ? 'failed' : ''}`} data-item={item.id}>
-    <div className="codexWorkHeading"><span className="codexDot" /><strong>{label}</strong>{caption && <button className="codexCommand" title={caption} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{caption.split('\n')[0]}{caption.includes('\n') ? ' …' : ''}</button>}{failed && item.exitCode != null && <small>exit {item.exitCode}</small>}{expanded && collapse}</div>
-    <div className="codexWorkBody">
-      {item.type === 'imageGeneration' && typeof item.savedPath === 'string' && item.savedPath.startsWith('/') &&
-        <WorkspaceImage path={item.savedPath} label={item.savedPath.split('/').at(-1) || '생성된 이미지'} session={session} />}
-      {exploring && actions.map((a: any, index: number) => <div className="codexAction" key={index}><span>{a.type === 'read' ? 'Read' : a.type === 'search' ? 'Search' : 'List files'}</span><span>{a.name || [a.query, a.path].filter(Boolean).join(' ') || a.command}</span></div>)}
+    {expandable ? <button type="button" className="codexWorkHeading codexWorkToggle" aria-expanded={expanded}
+      onClick={() => setDisclosure({ running, expanded: !expanded })}>
+      {heading}<ToggleIcon className="codexWorkToggleIcon" size={13} aria-hidden="true" />
+    </button> : <div className="codexWorkHeading">{heading}</div>}
+    {item.type === 'imageGeneration' && typeof item.savedPath === 'string' && item.savedPath.startsWith('/') &&
+      <WorkspaceImage path={item.savedPath} label={item.savedPath.split('/').at(-1) || '생성된 이미지'} session={session} />}
+    {(expanded || (preview && (exploring || changes.length > 0 || full || waiting))) && <div className="codexWorkBody">
+      {exploring && actions.map((action: any, index: number) => <div className="codexAction" key={index}>
+        <span>{action.type === 'read' ? 'Read' : action.type === 'search' ? 'Search' : 'List files'}</span>
+        <span>{action.name || [action.query, action.path].filter(Boolean).join(' ') || action.command}</span>
+      </div>)}
       {expanded && caption && <pre>{caption}</pre>}
-      {expanded && item.arguments!=null && <pre>{JSON.stringify(item.arguments,null,2)}</pre>}
-      {(item.changes || []).map((change: any) => <div key={change.path}><div className="codexFile">{change.path}</div>{expanded && change.diff && <pre>{change.diff}</pre>}</div>)}
-      {full && (!exploring || expanded) && <pre className={expanded ? '' : 'codexOutputPreview'}>{expanded ? full : lines.slice(-3).join('\n')}</pre>}
-      {running && !full && !exploring && ['commandExecution','mcpToolCall','dynamicToolCall'].includes(item.type) && <small>Waiting for output…</small>}
-      {(expanded || hidden > 0 || exploring || item.changes?.length > 0 || item.arguments!=null) && collapse}
-    </div>
+      {expanded && item.arguments != null && <pre>{JSON.stringify(item.arguments, null, 2)}</pre>}
+      {changes.map((change: any) => <div key={change.path}><div className="codexFile">{change.path}</div>{expanded && change.diff && <pre>{change.diff}</pre>}</div>)}
+      {full && (!exploring || expanded) && <pre className={expanded ? undefined : 'codexOutputPreview'}>{expanded ? full : full.split('\n').slice(-3).join('\n')}</pre>}
+      {waiting && <small>Waiting for output…</small>}
+    </div>}
   </section>;
 }
 function Approval({ request, item, reply }: { request: any; item?: CodexItem; reply: (body: any) => Promise<any> }) {
