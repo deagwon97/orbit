@@ -58,6 +58,25 @@ const spacing=await page.evaluate(()=>{
   return dotTop('long-output')-dotTop('explore-labels');
 });
 if(spacing<24||spacing>28)throw Error('Completed work status dots are not compact: '+spacing);
+emit('item/completed',{item:{id:'failed-output',type:'commandExecution',status:'failed',command:'failed command',exitCode:1}});
+const failedOutput=page.locator('[data-item="failed-output"]');
+await failedOutput.getByRole('button',{name:'Failed failed command exit 1'}).waitFor();
+for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  for(const log of [longOutput,failedOutput]){
+    const offset=await log.evaluate(node=>{
+      const textCenter=selector=>{
+        const range=document.createRange();
+        range.selectNodeContents(node.querySelector(selector));
+        const {top,height}=range.getBoundingClientRect();
+        return top+height/2;
+      };
+      return Math.abs(textCenter('.codexCommand')-textCenter('strong'));
+    });
+    if(offset>1)throw Error(`Command text is misaligned by ${offset}px at width ${width}`);
+  }
+}
+await page.setViewportSize({width:390,height:844});
 await send('first pending');await page.getByRole('region',{name:'전송 중인 입력'}).filter({hasText:'first pending'}).waitFor();await send('second while pending');await send('third while pending');if(!ops.some(o=>o.op==='queue'&&o.text==='second while pending')||!ops.some(o=>o.op==='queue'&&o.text==='third while pending'))throw Error('Additional input blocked by pending request');
 emit('item/started',{item:{id:'dynamic',type:'dynamicToolCall',tool:'search_files',arguments:{query:'visible argument'},status:'inProgress'}});emit('item/mcpToolCall/progress',{itemId:'mcp',message:'live tool progress'});emit('error',{willRetry:true,error:{message:'Reconnecting 1/3'}});emit('item/fileChange/patchUpdated',{itemId:'patch',changes:[{path:'src/example.ts',diff:'+ changed while working'}]});
 await page.getByText('live tool progress',{exact:true}).waitFor();await page.getByText('Retrying · Reconnecting 1/3',{exact:true}).waitFor();const tool=page.locator('[data-item="dynamic"]');await tool.getByRole('button',{name:'Calling search_files',exact:true}).click();await tool.getByText(/visible argument/).waitFor();await page.locator('[data-item="patch"]').getByRole('button',{name:'Editing files',exact:true}).click();await page.getByText('+ changed while working',{exact:true}).waitFor();await page.getByRole('button',{name:'View 1 background terminal',exact:true}).waitFor();
