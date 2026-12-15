@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronLeft, CircleAlert, Copy, GitFork, Info, ListPlus, Mic, Minus, Plus, RefreshCcw, SlidersHorizontal, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronLeft, CircleAlert, Copy, GitFork, Info, ListOrdered, ListPlus, Maximize2, Mic, Minus, Play, Plus, RefreshCcw, SlidersHorizontal, Square, X } from 'lucide-react';
 import { Marked, Tokenizer, type Token, type Tokens } from 'marked';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { applyLiveState, itemText, mergeHistory, newChatState, observe, output, putItem, rememberTurnStart, type CodexItem } from './codex-state';
@@ -223,31 +223,47 @@ function MessageQueue({ queue, disabled, error, action }: {
 
   const { items, paused } = queue;
   const title = `대기 메시지 ${items.length}개${paused ? ' · 일시 중지' : ''}`;
-  const resume = paused && <button type="button" disabled={disabled} onClick={() => void action('queue/resume')}>대기열 다시 시작</button>;
+  const heading = <strong className="codexQueueTitle"><ListOrdered size={16} aria-hidden="true" />{title}</strong>;
+  const resume = paused && <button type="button" className="codexQueueIcon" disabled={disabled}
+    aria-label="대기열 다시 시작" title="대기열 다시 시작" onClick={() => void action('queue/resume')}>
+    <Play size={16} aria-hidden="true" />
+  </button>;
   const rows = (entries: typeof items) => <ol>{entries.map(entry => {
     const count = (entry.images?.length ?? 0) + (entry.files?.length ?? 0);
     const text = [count ? `첨부 ${count}개` : '', entry.text].filter(Boolean).join(' · ');
     return <li key={entry.id}>
       <span title={text}>{text}</span>
-      <button type="button" disabled={disabled} onClick={() => void action('queue/remove', entry.id)}>취소</button>
+      <button type="button" className="codexQueueIcon codexQueueCancel" disabled={disabled}
+        aria-label="취소" title="대기 메시지 취소" onClick={() => void action('queue/remove', entry.id)}>
+        <X size={16} aria-hidden="true" />
+      </button>
     </li>;
   })}</ol>;
 
   return <section className="codexQueue" aria-label="대기 메시지">
     <header>
-      <strong>{title}</strong>
+      {heading}
       <div className="codexQueueActions">
         {resume}
-        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>전체 보기</button>
+        <button type="button" className="codexQueueIcon" aria-haspopup="dialog" aria-label="전체 보기" title="전체 보기" onClick={() => setOpen(true)}>
+          <Maximize2 size={16} aria-hidden="true" />
+        </button>
       </div>
     </header>
     {queue.error && <p>{queue.error}</p>}
     {rows(items.slice(0, queuePreviewLimit))}
     {open && <dialog className="workspaceDialog codexQueueDialog" ref={dialog} aria-label="대기 메시지 전체 보기" {...dismiss}>
       <div className="codexQueueDialogBody">
-        <header><strong>{title}</strong><button type="button" autoFocus onClick={close}>닫기</button></header>
+        <header>
+          {heading}
+          <div className="codexQueueActions">
+            {resume}
+            <button type="button" className="codexQueueIcon" aria-label="닫기" title="닫기" autoFocus onClick={close}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
         {(queue.error || error) && <p role="alert">{queue.error || error}</p>}
-        {resume}
         {rows(items)}
       </div>
     </dialog>}
@@ -639,11 +655,16 @@ export function CodexChat({ session, onSessionChange, onSessionFork, onBack, ses
 
     </div>
     <div className="codexComposerArea">
+      {showLatest && <button type="button" className="codexLatest" aria-label="Jump to latest" title="Jump to latest" onClick={() => {
+        following.current = true;
+        setShowLatest(false);
+        const messages = scroller.current;
+        if (messages) messages.scrollTop = messages.scrollHeight;
+      }}><ArrowDown size={19} aria-hidden="true" /></button>}
       {connection === 'ready' && s.active && <CodexWorking key={s.active} sessionKey={session.key} turnId={s.active} startedAt={s.turnStarts.get(s.active) || null} activity={working} interrupt={()=>void request({op:'interrupt'}).catch(e=>setError(String(e)))}/>}
       {background.length>0&&<button type="button" className="codexBackground" onClick={()=>void runCommand('/ps')}>View {background.length} background {background.length === 1 ? 'terminal' : 'terminals'}</button>}
       {submissions.length>0&&<section className="codexSubmissions" aria-label="전송 중인 입력">{submissions.map(entry=><div className={entry.status} key={entry.id}><header><strong>{entry.status==='sending'?'전송 확인 중':'전송 확인 실패'}</strong>{entry.status==='failed'&&<><button type="button" onClick={()=>void restoreSubmission(entry)}>입력으로 복원</button><button type="button" aria-label="입력 기록 닫기" onClick={()=>changeSubmissions(items=>items.filter(item=>item.id!==entry.id))}>×</button></>}</header><p>{entry.text}{entry.attachments.length?` · 첨부 ${entry.attachments.length}개`:''}</p>{entry.error&&<small>{entry.error}</small>}</div>)}</section>}
       {queueTurn&&<div className="codexInputHint">리뷰·문맥 압축 중인 입력은 다음 턴에 전달합니다.</div>}
-      {showLatest && <button className="codexLatest" onClick={() => { following.current = true; setShowLatest(false); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }}>↓ Jump to latest</button>}
       {s.queue.items.length > 0 && <MessageQueue key={session.key} queue={s.queue} disabled={commandBusy || connection !== 'ready' || session.status !== 'running'} error={error} action={queueAction} />}
       {[...s.approvals.values()].map(r => <Approval key={JSON.stringify(r.id)} request={r} item={s.items.get(r.params.itemId)} reply={request} />)}
       {error && <div className="codexError" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="오류 닫기">×</button></div>}

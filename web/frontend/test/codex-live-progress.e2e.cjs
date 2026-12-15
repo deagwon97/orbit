@@ -54,10 +54,10 @@ emit('item/completed',{item:{id:'long-output',type:'commandExecution',status:'co
 const longOutput=page.locator('[data-item="long-output"]');
 await longOutput.getByRole('button',{name:'Ran print results'}).waitFor();
 const spacing=await page.evaluate(()=>{
-  const heading=id=>document.querySelector(`[data-item="${id}"] .codexWorkHeading`);
-  return heading('long-output').getBoundingClientRect().top-heading('explore-labels').getBoundingClientRect().top;
+  const dotTop=id=>document.querySelector(`[data-item="${id}"] .codexWorkHeading .codexDot`).getBoundingClientRect().top;
+  return dotTop('long-output')-dotTop('explore-labels');
 });
-if(spacing<24||spacing>40)throw Error('Completed work headings are not compact: '+spacing);
+if(spacing<24||spacing>28)throw Error('Completed work status dots are not compact: '+spacing);
 await send('first pending');await page.getByRole('region',{name:'전송 중인 입력'}).filter({hasText:'first pending'}).waitFor();await send('second while pending');await send('third while pending');if(!ops.some(o=>o.op==='queue'&&o.text==='second while pending')||!ops.some(o=>o.op==='queue'&&o.text==='third while pending'))throw Error('Additional input blocked by pending request');
 emit('item/started',{item:{id:'dynamic',type:'dynamicToolCall',tool:'search_files',arguments:{query:'visible argument'},status:'inProgress'}});emit('item/mcpToolCall/progress',{itemId:'mcp',message:'live tool progress'});emit('error',{willRetry:true,error:{message:'Reconnecting 1/3'}});emit('item/fileChange/patchUpdated',{itemId:'patch',changes:[{path:'src/example.ts',diff:'+ changed while working'}]});
 await page.getByText('live tool progress',{exact:true}).waitFor();await page.getByText('Retrying · Reconnecting 1/3',{exact:true}).waitFor();const tool=page.locator('[data-item="dynamic"]');await tool.getByRole('button',{name:'Calling search_files',exact:true}).click();await tool.getByText(/visible argument/).waitFor();await page.locator('[data-item="patch"]').getByRole('button',{name:'Editing files',exact:true}).click();await page.getByText('+ changed while working',{exact:true}).waitFor();await page.getByRole('button',{name:'View 1 background terminal',exact:true}).waitFor();

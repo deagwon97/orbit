@@ -332,6 +332,28 @@ const fs=require('node:fs'),{chromium}=require('/app/node_modules/playwright');
   await assertFit('mobile');const time=await page.locator('.codexWorking time').innerText();if(!/3m|4m/.test(time))throw Error('Working timer did not use turn start');await page.waitForFunction(before=>document.querySelector('.codexWorking time').textContent!==before,time);if(await page.getByText('Reasoning summary',{exact:true}).count())throw Error('Empty reasoning shown');
   if(await page.locator('.codexChat > .codexConnection + .codexMessages').count()!==1)throw Error('Mobile chat header still has an extra location row');
   if(await page.getByRole('button',{name:'탐색 메뉴 열기',exact:true}).count())throw Error('Redundant chat navigation menu remains');
+  const messages = page.locator('.codexMessages');
+  const composer = page.locator('.codexComposerArea');
+  const jump = page.getByRole('button', {name:'Jump to latest',exact:true});
+  await messages.evaluate(node => node.scrollTop = node.scrollHeight);
+  await jump.waitFor({state:'hidden'});
+  const messagesBounds = await messages.boundingBox();
+  const composerBounds = await composer.boundingBox();
+  await messages.evaluate(node => node.scrollTop = 0);
+  await jump.waitFor({state:'visible'});
+  const jumpBounds = await jump.boundingBox();
+  if ((await messages.boundingBox()).height !== messagesBounds.height ||
+      (await composer.boundingBox()).y !== composerBounds.y ||
+      jumpBounds.y + jumpBounds.height > messagesBounds.y + messagesBounds.height) {
+    throw Error('Jump to latest does not float over the message area');
+  }
+  if (!await messages.evaluate((node, y) => node.contains(document.elementFromPoint(node.getBoundingClientRect().left + 8, y)),
+    jumpBounds.y + jumpBounds.height / 2)) throw Error('Jump to latest blocks the message area beside it');
+  await jump.click();
+  await jump.waitFor({state:'hidden'});
+  if (!await messages.evaluate(node => node.scrollHeight - node.scrollTop - node.clientHeight < 2)) {
+    throw Error('Jump to latest did not reach the bottom of the conversation');
+  }
   const before=await page.locator('.codexMessages').boundingBox(),historyCount=ops.filter(o=>o.op==='history').length;
   await page.getByRole('textbox',{name:'Codex 메시지'}).fill('새로고침 중 유지할 입력');await page.getByRole('button',{name:'대화 새로고침',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.codexConnectionState')?.dataset.state==='ready');if(ops.filter(o=>o.op==='history').length<=historyCount)throw Error('Refresh did not reload history');if(await page.getByRole('textbox',{name:'Codex 메시지'}).inputValue()!=='새로고침 중 유지할 입력')throw Error('Refresh lost draft');await page.getByRole('textbox',{name:'Codex 메시지'}).fill('');const after=await page.locator('.codexMessages').boundingBox();if(before.height!==after.height)throw Error('Refresh changes chat layout');
   await page.getByRole('button',{name:'세션 목록으로 돌아가기',exact:true}).click();await page.getByTitle('New session',{exact:true}).click();await page.locator('.sessionModal').waitFor();await page.getByTitle('Browse folders',{exact:true}).click();await page.locator('.folderPicker').waitFor();await page.goBack();await page.locator('.folderPicker').waitFor({state:'hidden'});await page.locator('.sessionModal').waitFor();await page.goBack();await page.locator('.sessionModal').waitFor({state:'hidden'});await page.locator('.sessions .row').filter({hasText:name}).click();await page.getByText('Codex 연결됨',{exact:true}).waitFor();
