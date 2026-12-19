@@ -268,7 +268,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--orbit-accent);
 .orbitMenuServersHeading h2 { margin: 0; font-size: 14px; }
 .orbitServerRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
   padding: 4px 6px;

@@ -348,7 +348,7 @@ Built with Fastify (Node.js) and runs on port 3001 by default. It serves a dual 
    - `GET /api/v1/fs/files?path=...` — reads a text file.
    - `PUT /api/v1/fs/files` — saves a text file.
 
-The web backend reads the orbitd token from the `ORBIT_TOKEN` environment variable, the request `Authorization` header, or a `token` query parameter, then forwards it to `orbitd` on proxied requests. The upstream orbitd URL defaults to `ORBITD_URL`, but a request may select another HTTP(S) upstream through the `x-orbitd-url` header or `orbitd` query parameter. The backend strips the upstream URL query/hash and rejects non-HTTP(S) protocols before forwarding.
+The web backend forwards an explicit client bearer token from the Authorization header or the WebSocket authentication subprotocol to orbitd. The default upstream is `ORBITD_URL`. Additional daemon origins must be configured in `ORBITD_ALLOWED_URLS`. Every browser connection requires its daemon bearer token.
 
 Configuration via environment variables:
 
@@ -356,7 +356,9 @@ Configuration via environment variables:
 |----------|---------|-------------|
 | `PORT` | `3001` | Web backend listen port |
 | `ORBITD_URL` | `http://127.0.0.1:7777` | Fallback upstream orbitd URL |
-| `ORBIT_TOKEN` | `""` | Fallback Bearer token for orbitd auth |
+| `ORBIT_TOKEN` | `""` | Server-side completion push watcher credential |
+| `ORBITD_ALLOWED_URLS` | empty | Additional allowed daemon origins |
+| `ORBIT_WEB_ORIGINS` | empty | Allowed browser origins |
 
 ### Web Frontend (`web/frontend/`)
 

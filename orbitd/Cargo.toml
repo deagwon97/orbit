@@ -34,8 +34,9 @@ chrono.workspace = true
 orb-common = { path = "orb-common" }
 portable-pty = "0.9"
 rand = "0.9"
+subtle = "2.6"
 libc = "0.2"
-rusqlite = { version = "0.37", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.44", features = ["bundled", "chrono"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

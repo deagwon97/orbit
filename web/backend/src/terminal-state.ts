@@ -47,7 +47,7 @@ export async function terminalModePrefix(base: string, id: string, headers: { Au
       const params = new URLSearchParams({ after: String(state.after), limit: "1000" });
       if (until != null) params.set("until", String(until));
       const response = await fetch(`${base}/api/v1/sessions/${encodeURIComponent(id)}/logs?${params}`, {
-        headers, signal: AbortSignal.timeout(15000)
+        headers, redirect: "error", signal: AbortSignal.timeout(15000)
       });
       if (!response.ok) throw new Error(`terminal state logs: HTTP ${response.status}`);
       const page = await response.json() as {

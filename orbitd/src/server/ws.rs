@@ -20,6 +20,8 @@ pub async fn attach(
 ) -> Response {
     match state.registry.attach(&id) {
         Ok(pty) => ws
+            .max_message_size(256_000)
+            .max_frame_size(256_000)
             .on_upgrade(move |socket| handle(socket, pty))
             .into_response(),
         Err(err) => (StatusCode::NOT_FOUND, err.to_string()).into_response(),

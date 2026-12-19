@@ -347,7 +347,7 @@ Fastify (Node.js)로 구축되었으며 기본적으로 3001번 포트에서 실
    - `GET /api/v1/fs/files?path=...` — 텍스트 파일을 읽는다.
    - `PUT /api/v1/fs/files` — 텍스트 파일을 저장한다.
 
-웹 백엔드는 `ORBIT_TOKEN` 환경 변수, 요청의 `Authorization` 헤더, 또는 `token` 쿼리 파라미터에서 orbitd 토큰을 읽고, 프록시 요청마다 `orbitd`로 전달한다. 업스트림 `orbitd` URL은 기본적으로 `ORBITD_URL`을 사용하지만, 요청의 `x-orbitd-url` 헤더 또는 `orbitd` 쿼리 파라미터로 다른 HTTP(S) 업스트림을 선택할 수 있다. 백엔드는 전달 전에 URL의 query/hash를 제거하고 HTTP(S)가 아닌 프로토콜은 거부한다.
+웹 백엔드는 요청의 `Authorization` 헤더 또는 WebSocket의 `orbit.v1` 인증 서브프로토콜에서 사용자 토큰을 받아 orbitd에 전달한다. 기본 서버는 `ORBITD_URL`이며, 관리자가 `ORBITD_ALLOWED_URLS`에 명시한 주소에만 추가 연결할 수 있다. 브라우저에는 각 서버의 Bearer 토큰이 필요하다.
 
 환경 변수 설정:
 
@@ -355,7 +355,9 @@ Fastify (Node.js)로 구축되었으며 기본적으로 3001번 포트에서 실
 |------|--------|------|
 | `PORT` | `3001` | 웹 백엔드 수신 포트 |
 | `ORBITD_URL` | `http://127.0.0.1:7777` | fallback 업스트림 orbitd URL |
-| `ORBIT_TOKEN` | `""` | fallback orbitd 인증용 Bearer 토큰 |
+| `ORBIT_TOKEN` | `""` | 서버 측 완료 푸시 감시 인증 전용 |
+| `ORBITD_ALLOWED_URLS` | 비어 있음 | 추가 orbitd HTTP(S) 주소 목록 |
+| `ORBIT_WEB_ORIGINS` | 비어 있음 | 허용된 Web Origin 목록 |
 
 ### 웹 프론트엔드 (`web/frontend/`)
 

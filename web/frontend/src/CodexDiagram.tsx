@@ -147,7 +147,7 @@ export function CodexDiagram({ text, format }: { text: string; format: DiagramFo
         FORBID_TAGS: ['a', 'base', 'form', 'iframe', 'link', 'meta', 'object', 'embed', 'animate', 'set'],
         FORBID_ATTR: ['action', 'formaction', 'srcset', 'autofocus'],
       });
-      if (format !== 'HTML' && !fragment.querySelector('svg')) throw new Error('Missing SVG');
+      if (!fragment || (format !== 'HTML' && !fragment.querySelector('svg'))) throw new Error('Missing SVG');
       setResult(fragment);
     }
     void render().catch(() => {

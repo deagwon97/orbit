@@ -17,6 +17,8 @@ pub async fn attach(
 ) -> Response {
     match state.registry.get_session(&id) {
         Ok(session) if session.mode == orb_common::SessionMode::Web => ws
+            .max_message_size(256_000)
+            .max_frame_size(256_000)
             .on_upgrade(move |socket| handle(socket, state, id))
             .into_response(),
         Ok(_) => (StatusCode::BAD_REQUEST, "This session uses CLI mode").into_response(),

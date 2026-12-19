@@ -478,6 +478,10 @@ pub async fn read_raw_file(
     Response::builder()
         .status(200)
         .header(header::CONTENT_TYPE, content_type)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .header(header::CONTENT_DISPOSITION, "attachment")
+        .header(header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'")
         .body(Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }

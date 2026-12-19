@@ -4,10 +4,12 @@ import { cancelDetailHistory, dialogHandledBack, pushDetailHistory, useDialogHis
 import { ModalBackdrop, useDialogDismiss } from './dialog-dismiss';
 import { SessionPushToggle } from './SessionPushToggle';
 import { CodexChat } from "./CodexChat";
+import { orbitWebSocket } from "./orbit-websocket";
+import { fetchWorkspaceImage } from "./workspace-images";
 import { copyText } from "./clipboard";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eye, FilePlus, FileText, FolderOpen, FolderPlus, Home, Image as ImageIcon, Info, LogOut, Menu, MessageSquare, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Plus, PlugZap, RefreshCcw, Save, Server, Star, Sun, Terminal as TerminalIcon, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Eye, FilePlus, FileText, FolderOpen, FolderPlus, Home, Image as ImageIcon, Info, LogOut, Menu, MessageSquare, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Pencil, Plus, PlugZap, RefreshCcw, Save, Server, Star, Sun, Terminal as TerminalIcon, Trash2, X } from "lucide-react";
 import { Terminal as XTermTerminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -66,8 +68,23 @@ function getFileViewKind(path: string): FileViewKind {
   return "code";
 }
 
-function rawFileUrl(path: string, connection: OrbitConnection): string {
-  return `/api/v1/fs/raw?path=${encodeURIComponent(path)}&token=${encodeURIComponent(connection.token)}&orbitd=${encodeURIComponent(connection.url)}`;
+function FileImage({ path, connection, name }: { path: string; connection: OrbitConnection; name: string }) {
+  const [source, setSource] = useState("");
+  const [failed, setFailed] = useState(false);
+  const {url, token} = connection;
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    setSource("");
+    setFailed(false);
+    void fetchWorkspaceImage(path, url, token, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSource(objectUrl);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [path, url, token]);
+  return source ? <img src={source} alt={name} /> : <span role="status">{failed ? "Image preview unavailable" : "Loading image…"}</span>;
 }
 
 const EXT_LANG: Record<string, string> = {
@@ -646,6 +663,7 @@ function App() {
   const [createOpen, setCreateOpen] = useState(false);
   const [runError, setRunError] = useState("");
   const [connectionOpen, setConnectionOpen] = useState(false);
+  const [editingConnection, setEditingConnection] = useState<OrbitConnection | null>(null);
 
   const authed = connections.length > 0;
   const detailOpenRef = useRef(detailOpen);
@@ -678,13 +696,14 @@ function App() {
 
   async function addConnection(input: { label: string; url: string; token: string }) {
     const connection: OrbitConnection = {
-      id: makeId(),
+      id: editingConnection?.id ?? makeId(),
       label: input.label.trim() || normalizeOrbitdUrl(input.url),
       url: normalizeOrbitdUrl(input.url),
-      token: input.token
+      token: input.token.trim()
     };
     await api("/api/v1/auth/check", {}, connection);
-    const next = [...connections, connection];
+    const next = editingConnection ? connections.map(item => item.id === connection.id ? connection : item) : [...connections, connection];
+    if (editingConnection) { setSelectedKey(null); setDetailOpen(false); }
     setConnections(next);
     persistConnections(next);
     setActiveConnectionId(connection.id);
@@ -806,8 +825,8 @@ function App() {
   useEffect(() => {
     if (!activeConnectionId && connections[0]) setActiveConnectionId(connections[0].id);
   }, [activeConnectionId, connections]);
-  useEffect(() => { if (authed) void loadBackends(); }, [authed, activeConnection?.id]);
-  useEffect(() => { if (authed) void load(); }, [authed, showAll, activeConnection?.id]);
+  useEffect(() => { if (authed) void loadBackends(); }, [authed, activeConnection]);
+  useEffect(() => { if (authed) void load(); }, [authed, showAll, activeConnection]);
   useEffect(() => {
     if (!pushTarget) return;
     const target = sessions.find(session => session.id === pushTarget.session &&
@@ -1029,7 +1048,8 @@ function App() {
         closeDetail();
       }}
       onRemove={removeConnection}
-      onAdd={() => { setSettingsOpen(false); setConnectionOpen(true); }}
+      onAdd={() => { setEditingConnection(null); setSettingsOpen(false); setConnectionOpen(true); }}
+      onEdit={connection => { setEditingConnection(connection); setSettingsOpen(false); setConnectionOpen(true); }}
     />}
     {createOpen && activeConnection && <NewSessionModal
       connection={activeConnection}
@@ -1061,10 +1081,12 @@ function App() {
       onSelect={(path) => { setCwd(path); setFolderOpen(false); }}
     />}
     {connectionOpen && <ConnectionModal
-      onClose={() => setConnectionOpen(false)}
+      initial={editingConnection}
+      onClose={() => { setConnectionOpen(false); setEditingConnection(null); }}
       onConnect={async (input) => {
         await addConnection(input);
         setConnectionOpen(false);
+        setEditingConnection(null);
         setMessage(`connected ${input.label || input.url}`);
       }}
     />}
@@ -1238,7 +1260,7 @@ function SessionActions({ sessionName, trigger, mobile, deleting, pushAction, on
   </div>;
 }
 
-function OrbitMenu({ connections, activeConnectionId, darkTheme, onToggleTheme, onClose, onSelect, onRemove, onAdd }: {
+function OrbitMenu({ connections, activeConnectionId, darkTheme, onToggleTheme, onClose, onSelect, onRemove, onAdd, onEdit }: {
   connections: OrbitConnection[];
   activeConnectionId: string;
   darkTheme: boolean;
@@ -1247,6 +1269,7 @@ function OrbitMenu({ connections, activeConnectionId, darkTheme, onToggleTheme, 
   onSelect: (id: string) => void;
   onRemove: (id: string) => void;
   onAdd: () => void;
+  onEdit: (connection: OrbitConnection) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useDialogHistory(onClose);
@@ -1285,6 +1308,7 @@ function OrbitMenu({ connections, activeConnectionId, darkTheme, onToggleTheme, 
               <span className="orbitServerIdentity"><strong>{connection.label}</strong><code>{connection.url}</code></span>
               <span className={`pill${active ? " running" : ""}`}>{active ? "Active" : "Saved"}</span>
             </button>
+            <button type="button" className="iconButton" aria-label={`Edit ${connection.label}`} onClick={() => onEdit(connection)}><Pencil size={16} /></button>
             <button type="button" className="iconButton" aria-label={`Remove ${connection.label}`} onClick={() => onRemove(connection.id)}><Trash2 size={16} /></button>
           </div>;
         })}
@@ -1669,7 +1693,7 @@ function FileWorkspace(props: {
         {saveError?.path === openedFile.path && <div className="folderError" role="alert">{saveError.message}</div>}
         {viewKind === "image" ? (
           <div className="fileImageViewer">
-            <img src={rawFileUrl(openedFile.path, connection)} alt={fileName} />
+            <FileImage key={openedFile.path} path={openedFile.path} connection={connection} name={fileName} />
           </div>
         ) : markdownPreview ? (
           <FileMarkdownPreview source={editContent} path={openedFile.path} server={connection.url} token={connection.token} />
@@ -1928,19 +1952,20 @@ function Login({ onLogin, themeButton }: { onLogin: (input: { label: string; url
     <header><h1>Orbit</h1>{themeButton}</header>
     <input autoFocus placeholder="Name" value={label} onChange={(event) => setLabel(event.target.value)} />
     <input placeholder="orbitd URL" value={url} onChange={(event) => setUrl(event.target.value)} />
-    <input placeholder="Bearer token" value={token} onChange={(event) => setToken(event.target.value)} />
+    <input type="password" autoComplete="off" placeholder="Bearer token" required value={token} onChange={(event) => setToken(event.target.value)} />
     {error && <div className="loginError">{error}</div>}
-    <button className="primaryButton" disabled={busy || !url.trim()}>{busy ? "Connecting..." : "Connect"}</button>
+    <button className="primaryButton" disabled={busy || !url.trim() || !token.trim()}>{busy ? "Connecting..." : "Connect"}</button>
   </form></main>;
 }
 
 function ConnectionModal(props: {
+  initial: OrbitConnection | null;
   onClose: () => void;
   onConnect: (input: { label: string; url: string; token: string }) => Promise<void>;
 }) {
-  const [label, setLabel] = useState("");
-  const [url, setUrl] = useState("http://127.0.0.1:7777");
-  const [token, setToken] = useState("");
+  const [label, setLabel] = useState(props.initial?.label ?? "");
+  const [url, setUrl] = useState(props.initial?.url ?? "http://127.0.0.1:7777");
+  const [token, setToken] = useState(props.initial?.token ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -1958,7 +1983,7 @@ function ConnectionModal(props: {
   return <ModalBackdrop labelledBy="connection-modal-title" close={props.onClose} locked={busy}>
     <form className="sessionModal" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <div className="modalTop">
-        <strong id="connection-modal-title">Add orbitd</strong>
+        <strong id="connection-modal-title">{props.initial ? "Edit orbitd" : "Add orbitd"}</strong>
         <button type="button" title="Close" onClick={props.onClose}><X size={16} /></button>
       </div>
       <label className="fieldLabel">
@@ -1971,12 +1996,12 @@ function ConnectionModal(props: {
       </label>
       <label className="fieldLabel">
         <span>Token</span>
-        <input placeholder="Bearer token" value={token} onChange={(event) => setToken(event.target.value)} />
+        <input type="password" autoComplete="off" placeholder="Bearer token" required value={token} onChange={(event) => setToken(event.target.value)} />
       </label>
       {error && <div className="folderError">{error}</div>}
       <div className="modalActions">
         <button type="button" onClick={props.onClose}>Cancel</button>
-        <button className="primaryButton" disabled={busy || !url.trim()}><PlugZap size={16} />{busy ? "Connecting..." : "Connect"}</button>
+        <button className="primaryButton" disabled={busy || !url.trim() || !token.trim()}><PlugZap size={16} />{busy ? "Connecting..." : "Connect"}</button>
       </div>
     </form>
   </ModalBackdrop>;
@@ -2290,7 +2315,7 @@ function Terminal({ session, reload }: { session: ConnectedSession; reload: () =
     });
 
     const protocol = location.protocol === "https:" ? "wss" : "ws";
-    const attachUrl = `${protocol}://${location.host}/api/v1/sessions/${encodeURIComponent(session.id)}/attach?token=${encodeURIComponent(session.connection.token)}&orbitd=${encodeURIComponent(session.connection.url)}`;
+    const attachUrl = `${protocol}://${location.host}/api/v1/sessions/${encodeURIComponent(session.id)}/attach?orbitd=${encodeURIComponent(session.connection.url)}`;
     let ws: WebSocket | null = null;
     let disposed = false;
     let reconnectTimer: number | undefined;
@@ -2392,7 +2417,7 @@ function Terminal({ session, reload }: { session: ConnectedSession; reload: () =
 
     const connect = () => {
       if (disposed) return;
-      ws = new WebSocket(attachUrl);
+      ws = orbitWebSocket(attachUrl, session.connection.token);
       ws.addEventListener("open", () => {
         reconnectDelay = 1000;
         sendResize();

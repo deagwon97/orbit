@@ -63,7 +63,7 @@ Terminal                    Browser (web UI)
 
 ### 저장소를 내려받아 설치하기
 
-systemd를 사용하는 Linux에서 Git, C 컴파일러와 링커, [Rust](https://rustup.rs/), [Go 1.23 이상](https://go.dev/dl/)을 준비한다. `cargo`와 `go`는 평소 사용하는 계정에서 실행할 수 있어야 한다.
+systemd를 사용하는 Linux에서 Git, C 컴파일러와 링커, [Rust](https://rustup.rs/), [Go 1.26.12 이상](https://go.dev/dl/)을 준비한다. `cargo`와 `go`는 평소 사용하는 계정에서 실행할 수 있어야 한다.
 
 ```bash
 git clone https://github.com/deagwon97/orbit.git
@@ -364,7 +364,9 @@ Vite가 출력한 URL을 연다. 기본 로컬 데몬은 `http://127.0.0.1:7777`
 | --- | --- | --- |
 | `PORT` | `3001` | 웹 백엔드 포트 |
 | `ORBITD_URL` | `http://127.0.0.1:7777` | 웹 백엔드의 기본 데몬 주소 |
-| `ORBIT_TOKEN` | 비어 있음 | 연결에 토큰이 없을 때 사용할 Bearer 토큰 |
+| `ORBIT_TOKEN` | 비어 있음 | 서버 측 완료 푸시 감시 인증 전용 |
+| `ORBITD_ALLOWED_URLS` | 비어 있음 | 추가 orbitd HTTP(S) 주소의 쉼표 구분 목록 |
+| `ORBIT_WEB_ORIGINS` | 비어 있음 | 허용된 Web Origin 목록 (미설정 시 동일 호스트) |
 | `ORBIT_API_URL` | `http://127.0.0.1:3001` | Vite 개발 프록시 대상 |
 
 #### Docker Compose로 실행
@@ -435,7 +437,7 @@ created  →  running  →  stopped    (정상 종료)
 |------|-----------|
 | TUI 인증 실패 | `~/.config/orbit/orb/token`이 존재하는지 확인 (`/etc/orbitd/token`에 심볼릭 링크 가능). `orbitd`를 한 번 실행하면 원본 토큰이 생성됨 |
 | 연결 거부 | `orbitd`가 `127.0.0.1:7777`에서 실행 중인지 확인, 서버 로그 확인 |
-| 웹 UI 연결 실패 | 웹 백엔드가 3001번 포트에서 실행 중인지 확인. `ORBITD_URL`이 올바른지, `ORBIT_TOKEN` 환경 변수가 설정되었거나 로그인 화면에서 토큰을 입력했는지 확인 |
+| 웹 UI 연결 실패 | 웹 백엔드가 3001번 포트에서 실행 중인지 확인. `ORBITD_URL`이 올바른지, 로그인 또는 Orbit 메뉴의 서버 편집 화면에서 토큰을 입력했는지, 서버 URL이 허용 목록에 있는지 확인 |
 | 세션 생성 실패 | 백엔드 ID가 `orb backends`에 있는지, 해당 명령이 `PATH`에 있거나 절대 경로로 설정되었는지 확인 |
 | "Cannot attach" | 세션이 이미 종료되어 정리되었을 수 있음 |
 | Rust 빌드 오류 | `pkg-config`와 `libdbus-1-dev`가 설치되어 있는지 확인 (`portable-pty` 의존성) |

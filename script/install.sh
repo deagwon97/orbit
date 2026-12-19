@@ -62,7 +62,7 @@ download_binaries() {
 build_binaries() {
     local source_dir="$PWD" build_dir="$work_dir/build"
     login cargo --version >/dev/null || die "Install Rust/Cargo for $owner (https://rustup.rs)."
-    login go version >/dev/null || die "Install Go 1.23+ for $owner (https://go.dev/dl/)."
+    login go version >/dev/null || die "Install Go 1.26.12+ for $owner (https://go.dev/dl/)."
     chmod 0711 "$work_dir"
     install -d -m 0700 -o "$owner" -g "$group" -- "$build_dir"
 

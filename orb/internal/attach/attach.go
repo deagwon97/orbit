@@ -333,7 +333,7 @@ func replayLogs(rawURL, token string, out io.Writer) error {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	res, err := http.DefaultClient.Do(req)
+	res, err := (&http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
 	if err != nil {
 		return err
 	}
@@ -987,25 +987,33 @@ func dial(rawURL, token string) (*websocket, error) {
 	if err != nil {
 		return nil, err
 	}
+	if (u.Scheme != "ws" && u.Scheme != "wss") || u.Hostname() == "" || u.User != nil || token == "" || strings.ContainsAny(token, "\r\n") {
+		return nil, fmt.Errorf("invalid WebSocket URL or credential")
+	}
 	host := u.Host
-	address := host
-	if !strings.Contains(host, ":") {
+	port := u.Port()
+	if port == "" {
+		port = "80"
 		if u.Scheme == "wss" {
-			address += ":443"
-		} else {
-			address += ":80"
+			port = "443"
 		}
 	}
+	address := net.JoinHostPort(u.Hostname(), port)
+	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	var conn net.Conn
 	if u.Scheme == "wss" {
-		conn, err = tls.Dial("tcp", address, &tls.Config{ServerName: u.Hostname()})
+		conn, err = tls.DialWithDialer(dialer, "tcp", address, &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12})
 	} else {
-		conn, err = net.Dial("tcp", address)
+		conn, err = dialer.Dial("tcp", address)
 	}
 	if err != nil {
 		return nil, err
 	}
 
+	if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
 	keyBytes := make([]byte, 16)
 	if _, err := rand.Read(keyBytes); err != nil {
 		_ = conn.Close()
@@ -1036,6 +1044,10 @@ func dial(rawURL, token string) (*websocket, error) {
 	if accept != websocketAccept(key) {
 		_ = conn.Close()
 		return nil, fmt.Errorf("websocket accept mismatch")
+	}
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		_ = conn.Close()
+		return nil, err
 	}
 	return &websocket{conn: conn, rw: rw}, nil
 }
@@ -1119,20 +1131,12 @@ func (w *websocket) readFrame() (byte, []byte, error) {
 		}
 		length = binary.BigEndian.Uint64(b[:])
 	}
-	var mask [4]byte
-	if masked {
-		if _, err := io.ReadFull(w.rw, mask[:]); err != nil {
-			return 0, nil, err
-		}
+	if length > 16*1024*1024 || masked {
+		return 0, nil, fmt.Errorf("invalid WebSocket frame")
 	}
 	payload := make([]byte, length)
 	if _, err := io.ReadFull(w.rw, payload); err != nil {
 		return 0, nil, err
-	}
-	if masked {
-		for i := range payload {
-			payload[i] ^= mask[i%4]
-		}
 	}
 	return op, payload, nil
 }

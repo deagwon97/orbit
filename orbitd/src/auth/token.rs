@@ -1,8 +1,14 @@
 use anyhow::{bail, Context};
 use rand::RngCore;
-use std::{fs, os::unix::fs::PermissionsExt, path::Path};
+use std::{
+    fs::{self, OpenOptions},
+    io::Write,
+    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    path::Path,
+};
+use subtle::ConstantTimeEq;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TokenConfig {
     token: String,
 }
@@ -16,10 +22,34 @@ impl TokenConfig {
                 "orbit_{}",
                 base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes)
             );
-            fs::write(path, format!("{token}\n")).context("write token file")?;
-            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).ok();
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(path)
+            {
+                Ok(mut file) => file
+                    .write_all(format!("{token}\n").as_bytes())
+                    .context("write token file")?,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error).context("create token file"),
+            }
         }
-        let token = fs::read_to_string(path)?.trim().to_string();
+        let mut file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)?;
+        let metadata = file.metadata()?;
+        if !metadata.is_file() {
+            bail!("token path is not a regular file: {}", path.display());
+        }
+        if metadata.permissions().mode() & 0o077 != 0 {
+            file.set_permissions(fs::Permissions::from_mode(0o600))
+                .context("restrict token file permissions")?;
+        }
+        let mut token = String::new();
+        std::io::Read::read_to_string(&mut file, &mut token)?;
+        let token = token.trim().to_string();
         if token.is_empty() {
             bail!("token file is empty: {}", path.display());
         }
@@ -31,6 +61,6 @@ impl TokenConfig {
         let Some(token) = header.strip_prefix("Bearer ") else {
             return false;
         };
-        token == self.token
+        bool::from(token.as_bytes().ct_eq(self.token.as_bytes()))
     }
 }

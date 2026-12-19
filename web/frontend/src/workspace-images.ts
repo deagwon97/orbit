@@ -1,3 +1,5 @@
+import DOMPurify from "dompurify";
+
 export async function fetchWorkspaceImage(
   path: string, server: string, token: string, signal: AbortSignal,
 ): Promise<Blob> {
@@ -8,7 +10,13 @@ export async function fetchWorkspaceImage(
   if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) {
     throw new Error('Image unavailable');
   }
-  return response.blob();
+  const blob = await response.blob();
+  if (blob.type.split(";")[0] !== "image/svg+xml") return blob;
+  const svg = DOMPurify.sanitize(await blob.text(), {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ["foreignObject", "a"],
+  });
+  return new Blob([svg], { type: "image/svg+xml" });
 }
 
 export function workspaceImagePath(href: string, cwd: string): string | undefined {

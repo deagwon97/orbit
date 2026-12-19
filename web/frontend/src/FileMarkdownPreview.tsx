@@ -21,8 +21,10 @@ export function FileMarkdownPreview({ source, path, server, token }: {
     const fragment = DOMPurify.sanitize(marked.parse(source, { async: false }), {
       USE_PROFILES: { html: true },
       RETURN_DOM_FRAGMENT: true,
-      FORBID_ATTR: ["srcset"],
+      FORBID_ATTR: ["srcset", "style"],
+      FORBID_TAGS: ["style", "form"],
     });
+    if (!fragment) { container.replaceChildren(); return; }
     const controller = new AbortController();
     const objectUrls: string[] = [];
 

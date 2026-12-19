@@ -62,7 +62,7 @@ Only `orbitd` owns the PTY, child processes, and filesystem API. The TUI, CLI, a
 ## Quick Start
 
 On Linux with systemd, clone the repository and run the installer from its root.
-Install Git, a C compiler/linker, [Rust](https://rustup.rs/), and [Go 1.23+](https://go.dev/dl/) first. Make sure `cargo` and `go` are available to your regular user.
+Install Git, a C compiler/linker, [Rust](https://rustup.rs/), and [Go 1.26.12+](https://go.dev/dl/) first. Make sure `cargo` and `go` are available to your regular user.
 
 Default binary paths:
 
@@ -386,7 +386,9 @@ Open the URL printed by Vite. For the default local daemon, add `http://127.0.0.
 | --- | --- | --- |
 | `PORT` | `3001` | Web backend listen port |
 | `ORBITD_URL` | `http://127.0.0.1:7777` | Web backend's fallback daemon URL |
-| `ORBIT_TOKEN` | empty | Fallback Bearer token when a connection supplies none |
+| `ORBIT_TOKEN` | empty | Server-side completion push watcher credential |
+| `ORBITD_ALLOWED_URLS` | empty | Comma-separated additional daemon origins |
+| `ORBIT_WEB_ORIGINS` | empty | Comma-separated allowed browser origins (same host by default) |
 | `ORBIT_API_URL` | `http://127.0.0.1:3001` | Vite's development proxy target |
 
 #### Run with Docker Compose
@@ -491,7 +493,7 @@ created  →  running  →  stopped    (normal exit)
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TUI auth failure       | Ensure `~/.config/orbit/orb/token` exists (symlink to `/etc/orbitd/token` works); start `orbitd` once to generate the source token                                  |
 | Connection refused     | Is `orbitd` running on `127.0.0.1:7777`? Check server logs                                                                                                          |
-| Web UI can't connect   | Is the web backend running on port 3001? Is the selected connection URL correct? Is the token set via `ORBIT_TOKEN` env or entered in the Orbitd connection screen? |
+| Web UI can't connect   | Is the web backend running on port 3001? Is the selected connection URL correct? Is the daemon URL allowed and the bearer token entered in the Orbitd connection screen? |
 | Session creation fails | Is the backend ID listed by `orb backends`? Is its command on `PATH`, or configured as an absolute path?                                                            |
 | "Cannot attach"        | Session may have already exited and been cleaned up                                                                                                                 |
 | Build errors (Rust)    | Ensure `pkg-config` and `libdbus-1-dev` are installed (`portable-pty` dependency)                                                                                   |

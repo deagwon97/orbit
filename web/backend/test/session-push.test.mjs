@@ -32,7 +32,7 @@ test('completion push watches the configured server, waits for the queue, and su
     const origin = 'https://orbit.example.com';
     const options = { file: join(directory, 'push.json'), origin, subject: origin, upstream, token: 'test-token' };
     const url = '/api/v1/push/sessions/session-id';
-    const headers = { origin, 'x-orbit-push-device': 'b'.repeat(64), 'x-orbitd-url': upstream };
+    const headers = { origin, authorization: 'Bearer test-token', 'x-orbit-push-device': 'b'.repeat(64), 'x-orbitd-url': upstream };
     const subscription = {
       endpoint: 'https://fcm.googleapis.com/fcm/send/testing',
       keys: { p256dh: webPush.generateVAPIDKeys().publicKey, auth: Buffer.alloc(16, 1).toString('base64url') },

@@ -15,7 +15,7 @@ use config::Config;
 use server::AppState;
 use session::registry::SessionRegistry;
 use std::{net::SocketAddr, sync::Arc};
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::trace::TraceLayer;
 
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args_os().skip(1);
@@ -49,7 +49,6 @@ async fn run_server() -> anyhow::Result<()> {
         token: Arc::new(token),
     };
     let app: Router = server::routes(state)
-        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http());
 
     let addr: SocketAddr = config.listen.parse()?;

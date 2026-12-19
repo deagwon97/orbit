@@ -14,6 +14,7 @@ import { useVoiceInput } from './codex-voice-input';
 import { useDialogHistory } from './dialog-history';
 import { useDialogDismiss } from './dialog-dismiss';
 import { copyText } from './clipboard';
+import { orbitWebSocket } from './orbit-websocket';
 import { CodexDiagram, diagramFormat, type DiagramFormat } from './CodexDiagram';
 
 const RECONNECT_DELAY_MS = 5000;
@@ -412,7 +413,7 @@ export function CodexChat({ session, onSessionChange, onSessionFork, onBack, ses
     setConnection('connecting');
     setError('');
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${location.host}/api/v1/sessions/${encodeURIComponent(session.id)}/codex?token=${encodeURIComponent(session.connection.token)}&orbitd=${encodeURIComponent(session.connection.url)}`);
+    const ws = orbitWebSocket(`${protocol}//${location.host}/api/v1/sessions/${encodeURIComponent(session.id)}/codex?orbitd=${encodeURIComponent(session.connection.url)}`, session.connection.token);
     socket.current = ws;
 
     function clearPending(message: string) {

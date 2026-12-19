@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import webPush from 'web-push';
 import { WebSocket } from 'ws';
+import { matchesToken, requestToken } from './access.js';
 
 type Registration = {
   device: string;
@@ -201,8 +202,8 @@ export function registerSessionPush(app: FastifyInstance, options: PushOptions) 
         return reply.code(400).send({ error: 'Invalid push registration' });
       }
       if (request.method !== 'GET' && request.headers.origin !== origin) return reply.code(403).send();
-      const suppliedToken = request.headers.authorization?.replace(/^Bearer\s*/i, '').trim();
-      if (suppliedToken && suppliedToken !== options.token) return reply.code(403).send();
+      const suppliedToken = requestToken(request);
+      if (!suppliedToken || !matchesToken(suppliedToken, options.token)) return reply.code(401).send();
       reply.header('Cache-Control', 'no-store');
       const previous = storage.registrations.find(entry => entry.device === device && entry.session === id);
       if (request.method === 'GET') return { publicKey: storage.keys.publicKey, enabled: !!previous };
