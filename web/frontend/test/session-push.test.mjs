@@ -63,3 +63,35 @@ test('push displays a completion notification and only opens an Orbit URL', asyn
   await dispatch('notificationclick', { notification: { close() {}, data: { path: 'https://[' } } });
   assert.deepEqual(opened, [origin + path, origin + '/', origin + '/']);
 });
+
+test('installed PWA reads current manifest online and keeps an offline copy', async () => {
+  const handlers = new Map();
+  const origin = 'https://orbit.example.com';
+  let saved = new Response('old manifest');
+  let offline = false;
+  runInNewContext(readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8'), {
+    URL, Response,
+    location: { origin },
+    self: { addEventListener: (type, handler) => handlers.set(type, handler) },
+    caches: { open: async () => ({
+      put: async (_request, response) => { saved = response; },
+      match: async () => saved.clone(),
+    }) },
+    fetch: async (_request, options) => {
+      assert.equal(options.cache, 'no-cache');
+      if (offline) throw new Error('offline');
+      return new Response('current manifest');
+    },
+  });
+  async function manifest() {
+    let response;
+    handlers.get('fetch')({
+      request: { method: 'GET', url: origin + '/manifest.json' },
+      respondWith: promise => { response = promise; },
+    });
+    return (await response).text();
+  }
+  assert.equal(await manifest(), 'current manifest');
+  offline = true;
+  assert.equal(await manifest(), 'current manifest');
+});

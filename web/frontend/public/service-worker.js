@@ -1,5 +1,5 @@
-const CACHE_NAME = "orbit-pwa-v2";
-const APP_SHELL = ["/", "/index.html", "/manifest.json", "/icon.svg?v=2"];
+const CACHE_NAME = "orbit-pwa-v3";
+const APP_SHELL = ["/", "/index.html", "/manifest.json", "/icon.svg?v=3", "/icon-192.png?v=3", "/icon-512.png?v=3", "/icon-maskable-512.png?v=3", "/apple-touch-icon.png?v=3"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -39,6 +39,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (url.pathname === "/manifest.json") {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+        return response;
+      } catch {
+        return (await cache.match(request)) ?? Response.error();
+      }
+    })());
+    return;
+  }
+
   if (request.cache === "no-store") return;
 
   event.respondWith(
@@ -60,7 +74,7 @@ self.addEventListener("push", (event) => {
   try { message = event.data?.json(); } catch { message = null; }
   event.waitUntil(self.registration.showNotification("Orbit · 작업 완료", {
     body: "Codex 세션을 열어 결과를 확인하세요.",
-    icon: "/icon.svg?v=2",
+    icon: "/icon-192.png?v=3",
     tag: typeof message?.tag === "string" ? message.tag : "orbit-completed",
     data: { path: typeof message?.path === "string" ? message.path : "/" },
   }));
